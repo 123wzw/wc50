@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wi-Fi 室内定位系统 - 商场客流监控</title>
+  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="logo">
+        <div class="logo-icon">📡</div>
+        <div class="logo-text">
+          <h1>Wi-Fi 室内定位系统</h1>
+          <p>基于 AOA + RSSI 的三角定位 · 商场客流监控平台</p>
+        </div>
+      </div>
+      
+      <div class="header-stats">
+        <div class="stat-card">
+          <span class="stat-value" id="onlineCount">0</span>
+          <span class="stat-label">在线设备</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="apCount">0</span>
+          <span class="stat-label">AP 探针</span>
+        </div>
+        <div class="stat-card" id="congestionStat">
+          <span class="stat-value" id="congestionCount">0</span>
+          <span class="stat-label">拥堵预警</span>
+        </div>
+        <div class="stat-card status-indicator" id="connectionStatus">
+          <span class="status-dot"></span>
+          <span class="stat-label" id="statusText">连接中...</span>
+        </div>
+      </div>
+    </header>
+    
+    <div class="main-content">
+      <aside class="sidebar">
+        <div class="sidebar-section">
+          <h3>控制面板</h3>
+          
+          <div class="control-group">
+            <label class="control-label">
+              <input type="checkbox" id="showAPs" checked />
+              显示 AP 设备
+            </label>
+            <label class="control-label">
+              <input type="checkbox" id="showLabels" checked />
+              显示设备标签
+            </label>
+            <label class="control-label">
+              <input type="checkbox" id="showTrails" checked />
+              显示实时轨迹
+            </label>
+            <label class="control-label">
+              <input type="checkbox" id="showHeatmap" checked />
+              显示客流热力图
+            </label>
+            <label class="control-label">
+              <input type="checkbox" id="showCongestion" checked />
+              显示拥堵预警
+            </label>
+          </div>
+        </div>
+        
+        <div class="sidebar-section">
+          <h3>热力图设置</h3>
+          <div class="control-group">
+            <label class="control-label">
+              <span>热力图半径</span>
+              <input type="range" id="heatmapRadius" min="10" max="100" value="40" />
+            </label>
+            <label class="control-label">
+              <span>热力图透明度</span>
+              <input type="range" id="heatmapOpacity" min="0.1" max="1" step="0.1" value="0.6" />
+            </label>
+            <label class="control-label">
+              <span>最大权重</span>
+              <input type="range" id="heatmapMax" min="1" max="20" value="8" />
+            </label>
+          </div>
+        </div>
+        
+        <div class="sidebar-section">
+          <h3>历史轨迹回放</h3>
+          
+          <div class="playback-controls">
+            <div class="time-range">
+              <label>时间范围</label>
+              <select id="timeRange">
+                <option value="60000">最近 1 分钟</option>
+                <option value="300000">最近 5 分钟</option>
+                <option value="600000" selected>最近 10 分钟</option>
+                <option value="1800000">最近 30 分钟</option>
+                <option value="3600000">最近 1 小时</option>
+              </select>
+            </div>
+            
+            <div class="playback-buttons">
+              <button id="loadHistoryBtn" class="btn btn-primary">
+                加载历史数据
+              </button>
+              <div class="playback-speed">
+                <label>回放速度</label>
+                <select id="playbackSpeed">
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="2">2x</option>
+                  <option value="5">5x</option>
+                  <option value="10">10x</option>
+                </select>
+              </div>
+            </div>
+            
+            <div class="playback-progress">
+              <input type="range" id="progressSlider" min="0" max="100" value="0" />
+              <div class="time-display">
+                <span id="currentTime">--:--:--</span>
+                <span id="totalTime">--:--:--</span>
+              </div>
+            </div>
+            
+            <div class="playback-actions">
+              <button id="playBtn" class="btn btn-play">
+                ▶ 播放
+              </button>
+              <button id="pauseBtn" class="btn btn-pause" disabled>
+                ⏸ 暂停
+              </button>
+              <button id="resetBtn" class="btn btn-secondary">
+                ⏹ 重置
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="sidebar-section">
+          <h3>设备列表</h3>
+          <div class="device-list" id="deviceList">
+            <div class="empty-hint">暂无设备数据</div>
+          </div>
+        </div>
+      </aside>
+      
+      <div class="map-container">
+        <div id="map" class="map"></div>
+        
+        <div class="map-legend">
+          <h4>图例</h4>
+          <div class="legend-item">
+            <span class="legend-icon ap-icon"></span>
+            <span>AP 探针</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon device-icon"></span>
+            <span>移动设备</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon trail-icon"></span>
+            <span>移动轨迹</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon warning-icon"></span>
+            <span>拥堵预警</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-danger-icon"></span>
+            <span>当前拥堵</span>
+          </div>
+          <div class="legend-gradient">
+            <div class="gradient-bar heatmap-gradient"></div>
+            <div class="gradient-labels">
+              <span>低</span>
+              <span>客流密度</span>
+              <span>高</span>
+            </div>
+          </div>
+          <div class="legend-gradient">
+            <div class="gradient-bar"></div>
+            <div class="gradient-labels">
+              <span>旧</span>
+              <span>新</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="map-info" id="mapInfo">
+          坐标: (0, 0)
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

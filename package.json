@@ -1,0 +1,15 @@
+{
+  "name": "wifi-indoor-positioning",
+  "version": "1.0.0",
+  "description": "基于Wi-Fi探测的室内定位系统 - AOA + RSSI 三角定位",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node server/server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.14.2",
+    "cors": "^2.8.5"
+  }
+}
